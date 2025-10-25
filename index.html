@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego de la Caja Fuerte 🔑</title>
+    <style>
+        /* ESTILOS CSS */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f4f4f9;
+            color: #333;
+            margin: 20px;
+        }
+
+        #contenedor-juego {
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            width: 90%;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+        }
+
+        /* Área de intento */
+        #intento-actual {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        #intento-actual input {
+            width: 50px;
+            height: 50px;
+            text-align: center;
+            font-size: 1.5em;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+            transition: border-color 0.3s;
+        }
+
+        #intento-actual input:focus {
+            border-color: #3498db;
+            outline: none;
+        }
+
+        /* Botones */
+        #botones {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        #botones button {
+            padding: 10px 20px;
+            font-size: 1em;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        #btn-intentar {
+            background-color: #3498db;
+        }
+
+        #btn-intentar:hover {
+            background-color: #2980b9;
+        }
+
+        #btn-reiniciar {
+            background-color: #e67e22; /* Color naranja */
+        }
+
+        #btn-reiniciar:hover {
+            background-color: #d35400;
+        }
+
+
+        /* Historial de intentos */
+        #historial {
+            margin-top: 30px;
+            text-align: left;
+            border-top: 1px solid #eee;
+            padding-top: 15px;
+        }
+
+        .fila-intento {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px dashed #eee;
+        }
+
+        .fila-intento strong {
+            font-size: 1.2em;
+        }
+
+        .feedback-circulos {
+            display: flex;
+            gap: 5px;
+        }
+
+        .circulo {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background-color: #ecf0f1; /* Gris claro (predeterminado) */
+        }
+
+        /* Clases de retroalimentación */
+        .verde {
+            background-color: #27ae60; /* Correcto en posición correcta */
+        }
+        .amarillo {
+            background-color: #f39c12; /* Correcto en posición incorrecta */
+        }
+        .rojo {
+            background-color: #e74c3c; /* Incorrecto */
+        }
+
+        /* Mensajes */
+        #mensaje {
+            margin-top: 20px;
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #e74c3c;
+        }
+        .ganaste {
+            color: #27ae60 !important;
+        }
+        .perdiste {
+            color: #c0392b !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="contenedor-juego">
+        <h1>🔑 El Desafío de la Caja Fuerte</h1>
+        <p>Adivina el código secreto de 4 dígitos. Los dígitos no se repiten. Tienes <span id="intentos-restantes-span"></span> intentos.</p>
+
+        <div id="intento-actual">
+            <input type="number" id="d1" min="0" max="9" maxlength="1" oninput="this.value=this.value.slice(0,1)" autofocus>
+            <input type="number" id="d2" min="0" max="9" maxlength="1" oninput="this.value=this.value.slice(0,1)">
+            <input type="number" id="d3" min="0" max="9" maxlength="1" oninput="this.value=this.value.slice(0,1)">
+            <input type="number" id="d4" min="0" max="9" maxlength="1" oninput="this.value=this.value.slice(0,1)">
+        </div>
+
+        <div id="botones">
+            <button id="btn-intentar">Intentar</button>
+            <button id="btn-reiniciar">Nuevo Código</button>
+        </div>
+
+        <p id="mensaje"></p>
+
+        <div id="historial">
+            <h3>Historial de Intentos:</h3>
+        </div>
+    </div>
+
+    <script>
+        // VARIABLES GLOBALES
+        const MAX_INTENTOS = 10;
+        let CODIGO_SECRETO = [];
+        let intentosRestantes = MAX_INTENTOS;
+        const inputIds = ['d1', 'd2', 'd3', 'd4'];
+        const btnIntentar = document.getElementById('btn-intentar');
+        const btnReiniciar = document.getElementById('btn-reiniciar'); // Nuevo botón
+        const historialDiv = document.getElementById('historial');
+        const mensajeP = document.getElementById('mensaje');
+        const intentosRestantesSpan = document.getElementById('intentos-restantes-span');
+
+        // --- FUNCIONES DE LÓGICA DEL JUEGO ---
+
+        /**
+         * Genera un código secreto de 4 dígitos únicos.
+         */
+        function generarCodigoSecreto() {
+            let digitos = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+            let codigo = [];
+            
+            for (let i = 0; i < 4; i++) {
+                const indiceAleatorio = Math.floor(Math.random() * digitos.length);
+                codigo.push(digitos[indiceAleatorio]);
+                digitos.splice(indiceAleatorio, 1);
+            }
+            return codigo;
+        }
+
+        /**
+         * Obtiene el intento del usuario de los campos de entrada.
+         */
+        function obtenerIntentoUsuario() {
+            return inputIds.map(id => {
+                const valor = document.getElementById(id).value;
+                return parseInt(valor);
+            });
+        }
+
+        /**
+         * Valida que se hayan introducido 4 dígitos válidos y únicos.
+         */
+        function validarIntento(intento) {
+            if (intento.some(isNaN)) {
+                return false;
+            }
+            // Verifica que no haya dígitos repetidos
+            const unicos = new Set(intento);
+            if (unicos.size !== 4) {
+                return false;
+            }
+            return true;
+        }
+
+        /**
+         * Compara el intento del usuario con el código secreto.
+         */
+        function compararIntento(intentoUsuario) {
+            let verdes = 0; // Correcto valor y posición
+            let amarillos = 0; // Correcto valor, posición incorrecta
+            
+            // 1. Contar Verdes
+            for (let i = 0; i < 4; i++) {
+                if (intentoUsuario[i] === CODIGO_SECRETO[i]) {
+                    verdes++;
+                }
+            }
+            
+            // 2. Contar Amarillos
+            for (let i = 0; i < 4; i++) {
+                const digito = intentoUsuario[i];
+                if (digito !== CODIGO_SECRETO[i] && CODIGO_SECRETO.includes(digito)) {
+                    amarillos++;
+                }
+            }
+
+            return { verdes: verdes, amarillos: amarillos };
+        }
+
+        /**
+         * Muestra la retroalimentación en el historial.
+         */
+        function mostrarFeedback(intento, resultado) {
+            const intentoStr = intento.join('');
+            
+            const fila = document.createElement('div');
+            fila.className = 'fila-intento';
+            
+            // Código intentado
+            const intentoDisplay = document.createElement('strong');
+            // Muestra el número de intento
+            intentoDisplay.textContent = `${MAX_INTENTOS - intentosRestantes}. ${intentoStr}`; 
+            fila.appendChild(intentoDisplay);
+
+            // Círculos de feedback
+            const circulosDiv = document.createElement('div');
+            circulosDiv.className = 'feedback-circulos';
+
+            // Círculos Verdes
+            for (let i = 0; i < resultado.verdes; i++) {
+                const c = document.createElement('div');
+                c.className = 'circulo verde';
+                circulosDiv.appendChild(c);
+            }
+
+            // Círculos Amarillos
+            for (let i = 0; i < resultado.amarillos; i++) {
+                const c = document.createElement('div');
+                c.className = 'circulo amarillo';
+                circulosDiv.appendChild(c);
+            }
+
+            // Círculos Rojos (el resto)
+            const rojos = 4 - resultado.verdes - resultado.amarillos;
+            for (let i = 0; i < rojos; i++) {
+                const c = document.createElement('div');
+                c.className = 'circulo rojo';
+                circulosDiv.appendChild(c);
+            }
+
+            fila.appendChild(circulosDiv);
+            
+            // Añadir al principio del historial (los más recientes arriba)
+            historialDiv.insertBefore(fila, historialDiv.children[1]); 
+        }
+
+        /**
+         * Deshabilita la entrada y muestra el mensaje final.
+         */
+        function finalizarJuego(mensaje, clase) {
+            mensajeP.textContent = mensaje;
+            mensajeP.className = clase;
+            btnIntentar.disabled = true;
+            inputIds.forEach(id => document.getElementById(id).disabled = true);
+        }
+        
+        // --- FUNCIÓN PRINCIPAL DEL JUEGO ---
+
+        function procesarIntento() {
+            const intentoUsuario = obtenerIntentoUsuario();
+            
+            if (!validarIntento(intentoUsuario)) {
+                mensajeP.textContent = "Error: ¡Ingresa 4 dígitos ÚNICOS (0-9) en cada casilla!";
+                mensajeP.className = 'perdiste';
+                return;
+            }
+            
+            // Reiniciar mensaje de error
+            mensajeP.textContent = '';
+            
+            intentosRestantes--;
+            intentosRestantesSpan.textContent = intentosRestantes; // Actualiza el contador
+            
+            const resultado = compararIntento(intentoUsuario);
+            mostrarFeedback(intentoUsuario, resultado);
+            
+            // Comprobar victoria
+            if (resultado.verdes === 4) {
+                finalizarJuego(`¡CAJA FUERTE ABIERTA! Código: ${CODIGO_SECRETO.join('')}`, 'ganaste');
+                return;
+            }
+            
+            // Comprobar derrota
+            if (intentosRestantes === 0) {
+                finalizarJuego(`¡AGOTASTE LOS INTENTOS! El código era: ${CODIGO_SECRETO.join('')}`, 'perdiste');
+            }
+            
+            // Limpiar y enfocar la entrada para el siguiente intento
+            inputIds.forEach(id => document.getElementById(id).value = '');
+            document.getElementById('d1').focus();
+        }
+
+        // --- INICIALIZACIÓN (Función de Reinicio) ---
+
+        function inicializarJuego() {
+            CODIGO_SECRETO = generarCodigoSecreto();
+            intentosRestantes = MAX_INTENTOS;
+            
+            // Limpiar y configurar elementos visuales
+            historialDiv.innerHTML = '<h3>Historial de Intentos:</h3>'; // Limpiar historial
+            mensajeP.textContent = `Tienes ${MAX_INTENTOS} intentos. ¡Abre la caja fuerte!`;
+            mensajeP.className = '';
+            intentosRestantesSpan.textContent = MAX_INTENTOS; // Muestra el contador
+            
+            // Habilitar y limpiar campos
+            btnIntentar.disabled = false;
+            inputIds.forEach(id => {
+                document.getElementById(id).disabled = false;
+                document.getElementById(id).value = '';
+            });
+            document.getElementById('d1').focus();
+
+            // Descomentar para ver el código en la consola (útil para probar)
+            // console.log("Nuevo Código Secreto:", CODIGO_SECRETO.join('')); 
+        }
+
+        // Event Listeners
+        btnIntentar.addEventListener('click', procesarIntento);
+        btnReiniciar.addEventListener('click', inicializarJuego); // Enlazar el botón Reiniciar
+
+        // Iniciar el juego al cargar la página
+        inicializarJuego();
+    </script>
+</body>
+</html>
